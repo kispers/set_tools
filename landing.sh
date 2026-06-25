@@ -26,7 +26,7 @@ else
 fi
 
 # 1. 系统更新与基础组件安装
-echo -e "${GREEN}[1/8] 正在更新系统软件包并安装基础组件...${PLAIN}"
+echo -e "${GREEN}[1/9] 正在更新系统软件包并安装基础组件...${PLAIN}"
 if [[ "${RELEASE}" == "centos" ]]; then
     yum makecache && yum update -y
     yum install -y curl wget tar unzip zip jq socat git
@@ -36,12 +36,12 @@ else
 fi
 
 # 2. 设置时区为亚洲/上海
-echo -e "${GREEN}[2/8] 正在修改时区为 亚洲/上海 (CST)...${PLAIN}"
+echo -e "${GREEN}[2/9] 正在修改时区为 亚洲/上海 (CST)...${PLAIN}"
 timedatectl set-timezone Asia/Shanghai
 echo -e "${BLUE}当前系统时间：$(date -R)${PLAIN}"
 
 # 3. 关闭防火墙与 SELinux
-echo -e "${GREEN}[3/8] 正在关闭系统防火墙与安全策略...${PLAIN}"
+echo -e "${GREEN}[3/9] 正在关闭系统防火墙与安全策略...${PLAIN}"
 if [[ "${RELEASE}" == "centos" ]]; then
     systemctl stop firewalld && systemctl disable firewalld
     [ -f /etc/selinux/config ] && sed -i 's/SELINUX=.*/SELINUX=disabled/g' /etc/selinux/config && setenforce 0 2>/dev/null
@@ -50,7 +50,7 @@ else
 fi
 
 # 4. 开启自带 BBR 加速
-echo -e "${GREEN}[4/8] 正在检查并开启系统自带 BBR 加速...${PLAIN}"
+echo -e "${GREEN}[4/9] 正在检查并开启系统自带 BBR 加速...${PLAIN}"
 if sysctl net.ipv4.tcp_congestion_control | grep -q "bbr"; then
     echo -e "${YELLOW}BBR 已经处于运行状态。${PLAIN}"
 else
@@ -60,8 +60,22 @@ else
     echo -e "${GREEN}BBR 加速开启成功！${PLAIN}"
 fi
 
-# 5. 修改 MTU 为 1400 (动态匹配所有物理网卡)
-echo -e "${GREEN}[5/8] 正在扫描系统物理网卡并修改 MTU 为 1400...${PLAIN}"
+# 5. 自动配置 1G Swap 虚拟内存
+echo -e "${GREEN}[5/9] 正在自动添加 1G (1024MB) Swap 虚拟内存...${PLAIN}"
+if [ -f /var/swapfile ]; then
+    swapoff /var/swapfile 2>/dev/null
+    rm -f /var/swapfile
+fi
+dd if=/dev/zero of=/var/swapfile bs=1M count=1024
+chmod 600 /var/swapfile
+mkswap /var/swapfile
+swapon /var/swapfile
+grep -q "/var/swapfile" /etc/fstab || echo "/var/swapfile swap swap defaults 0 0" >> /etc/fstab
+echo -e "${GREEN}Swap 1G 添加成功！当前内存状态：${PLAIN}"
+free -m
+
+# 6. 修改 MTU 为 1400 (动态匹配所有物理网卡)
+echo -e "${GREEN}[6/9] 正在扫描系统物理网卡并修改 MTU 为 1400...${PLAIN}"
 interfaces=$(ip -o link show | awk -F': ' '{print $2}' | grep -v 'lo')
 for iface in $interfaces; do
     ip link set dev "$iface" mtu 1400 2>/dev/null
@@ -77,8 +91,8 @@ for iface in $interfaces; do
     fi
 done
 
-# 6. 彻底禁用 IPv6
-echo -e "${GREEN}[6/8] 正在通过内核参数禁用系统 IPv6...${PLAIN}"
+# 7. 彻底禁用 IPv6
+echo -e "${GREEN}[7/9] 正在通过内核参数禁用系统 IPv6...${PLAIN}"
 sed -i '/net.ipv6.conf/d' /etc/sysctl.conf
 echo "net.ipv6.conf.all.disable_ipv6 = 1" >> /etc/sysctl.conf
 echo "net.ipv6.conf.default.disable_ipv6 = 1" >> /etc/sysctl.conf
@@ -88,8 +102,8 @@ if [ -f /etc/hosts ]; then
     sed -i 's/^::1/#::1/g' /etc/hosts
 fi
 
-# 7. 节点高并发系统参数调优 (修改 limits.conf 和 sysctl.conf)
-echo -e "${GREEN}[7/8] 正在进行高并发网络内核与文件句柄优化...${PLAIN}"
+# 8. 节点高并发系统参数调优
+echo -e "${GREEN}[8/9] 正在进行高并发网络内核与文件句柄优化...${PLAIN}"
 sed -i '/nofile/d' /etc/security/limits.conf
 cat >> /etc/security/limits.conf << EOF
 * soft nofile 1000000
@@ -125,22 +139,11 @@ net.core.wmem_max = 16777216
 EOF
 sysctl -p >/dev/null 2>&1
 
-# 8. 后端部署安装
-echo -e "${GREEN}[8/8] 正在拉取后端节点安装程序...${PLAIN}"
-
-# ========================================================
-# � 提示：你可以根据个人习惯，保留或注释掉下方不需要的后端脚本
-# ========================================================
-
-# 方案 A：默认拉取并安装 XrayR
+# 9. 后端部署安装
+echo -e "${GREEN}[9/9] 正在拉取后端节点安装程序...${PLAIN}"
 echo -e "${YELLOW}开始执行 XrayR 安装...${PLAIN}"
-bash <(curl -Ls https://raw.githubusercontent.com/kispers/XrayR-script/master/install.sh) && bash install.sh
-
-#方案 B：如果要默认改用 V2bX，可以取消下方注释，并将上方 XrayR 注释掉
-echo -e "${YELLOW}开始执行 V2bX 安装...${PLAIN}"
-wget -N https://raw.githubusercontent.com/wyx2685/V2bX-script/master/install.sh && bash install.sh
+wget -N --no-check-certificate https://raw.githubusercontent.com/XrayR-project/XrayR-release/master/install.sh && bash install.sh
 
 echo -e "${BLUE}====================================================${PLAIN}"
-echo -e "${GREEN} � 落地机环境初始化、网络高并发优化及后端下载已全部完成！${PLAIN}"
-echo -e "${YELLOW} 提示：高并发文件句柄(limits)限制需要断开当前 SSH 终端重新连接后生效。${PLAIN}"
+echo -e "${GREEN} � 落地机全自动环境初始化、Swap扩容及高并发优化完成！${PLAIN}"
 echo -e "${BLUE}====================================================${PLAIN}"
