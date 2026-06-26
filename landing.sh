@@ -142,7 +142,7 @@ sysctl -p >/dev/null 2>&1
 # 9. 后端部署安装
 echo -e "${GREEN}[9/9] 正在拉取后端节点安装程序...${PLAIN}"
 echo -e "${YELLOW}开始执行 XrayR 安装...${PLAIN}"
-wget -N --no-check-certificate https://raw.githubusercontent.com/XrayR-project/XrayR-release/master/install.sh && bash install.sh
+bash <(curl -Ls https://raw.githubusercontent.com/kispers/XrayR-script/master/install.sh)
 
 echo -e "${BLUE}====================================================${PLAIN}"
 echo -e "${GREEN} � 落地机全自动环境初始化、Swap扩容及高并发优化完成！${PLAIN}"
